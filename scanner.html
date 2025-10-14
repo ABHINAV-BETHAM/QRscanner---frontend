@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>🎉 Freshers Entry Scanner</title>
-  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap" rel="stylesheet">
   <style>
     body {
@@ -14,209 +13,153 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
+      height: 100vh;
       margin: 0;
       text-align: center;
     }
 
-    h2 {
-      color: #4b5563;
-      font-size: 2rem;
-      margin-bottom: 10px;
-    }
-
-    .subtitle {
-      color: #6b7280;
-      font-size: 1rem;
-      background: rgba(255, 255, 255, 0.6);
-      padding: 8px 16px;
-      border-radius: 10px;
-      margin-bottom: 20px;
-    }
-
-    #reader {
+    h2 { color: #333; margin-bottom: 5px; }
+    #video {
       width: 320px;
-      border-radius: 15px;
-      background: white;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
-      padding: 10px;
+      height: 240px;
+      border-radius: 12px;
+      background: black;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
     }
 
     #result {
       margin-top: 20px;
       font-size: 1.4rem;
-      font-weight: 600;
       padding: 10px 20px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.8);
+      background: rgba(255,255,255,0.8);
       display: inline-block;
-      min-width: 250px;
+      min-width: 260px;
     }
 
     .btn {
       padding: 10px 18px;
+      margin: 8px;
       border-radius: 8px;
       border: none;
       font-size: 1rem;
       cursor: pointer;
-      margin: 8px;
-      transition: 0.3s ease;
+      transition: 0.3s;
     }
-
+    .btn:hover { transform: scale(1.05); }
     .btn-primary { background: #0b84ff; color: white; }
     .btn-green { background: #22c55e; color: white; }
     .btn-muted { background: #f3f4f6; color: #333; }
 
-    .btn:hover {
-      transform: scale(1.05);
-    }
-
-    input[type=text] {
+    input {
       padding: 8px;
       border-radius: 8px;
       border: 1px solid #ccc;
-      width: 220px;
-      margin-right: 6px;
+      width: 200px;
     }
-
-    label {
-      font-size: 14px;
-      margin-left: 6px;
-      color: #374151;
-    }
-
-    .small { font-size: 13px; color: #666; margin-top: 4px; }
   </style>
 </head>
 <body>
   <h2>🎉 Freshers Entry Scanner</h2>
-  <div class="subtitle">Welcome freshers — scan your QR to validate entry!</div>
+  <p>Allow camera permission once and scan your QR!</p>
 
-  <div id="reader"></div>
+  <video id="video" autoplay playsinline></video>
+  <canvas id="canvas" hidden></canvas>
+
   <div id="result"></div>
 
-  <div style="margin-top: 16px;">
-    <button id="scanAgainBtn" class="btn btn-primary" style="display:none;">🔄 Scan Again</button>
-    <label><input id="autoResumeCheckbox" type="checkbox" checked /> Auto-resume after 3s</label>
+  <div style="margin-top: 20px;">
+    <button id="scanAgain" class="btn btn-primary" style="display:none;">🔄 Scan Again</button>
   </div>
 
-  <div style="margin-top: 18px;">
-    <input id="manualRoll" type="text" placeholder="Enter roll number manually">
+  <div style="margin-top: 20px;">
+    <input id="manualRoll" type="text" placeholder="Enter Roll No">
     <button id="manualBtn" class="btn btn-green">Validate</button>
     <button id="clearBtn" class="btn btn-muted">Clear</button>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const resultEl = document.getElementById("result");
+    const scanAgain = document.getElementById("scanAgain");
+    const manualRoll = document.getElementById("manualRoll");
+    const manualBtn = document.getElementById("manualBtn");
+    const clearBtn = document.getElementById("clearBtn");
     const BACKEND_URL = "https://freshers-backend-1.onrender.com";
-    const resultEl = document.getElementById('result');
-    const manualInput = document.getElementById('manualRoll');
-    const manualBtn = document.getElementById('manualBtn');
-    const clearBtn = document.getElementById('clearBtn');
-    const scanAgainBtn = document.getElementById('scanAgainBtn');
-    const autoResumeCheckbox = document.getElementById('autoResumeCheckbox');
-    let html5QrScanner = null;
-    let cameraId = null;
-    let isScanning = false;
-    let resumeTimer = null;
+    let scanning = false;
+    let stream = null;
 
-    function showMessage(text, ok) {
-      resultEl.textContent = text;
+    function showMessage(msg, ok) {
+      resultEl.textContent = msg;
       resultEl.style.color = ok ? "green" : "red";
     }
 
     async function validateRoll(roll) {
-      if (!roll) {
-        showMessage('Enter / scan a roll number', false);
-        return;
-      }
-      showMessage('Checking...', true);
+      if (!roll) return showMessage("No roll number", false);
+      showMessage("Checking...", true);
       try {
-        const resp = await fetch(BACKEND_URL + '/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ roll_no: roll.trim() }),
-          cache: 'no-store'
+        const res = await fetch(BACKEND_URL + "/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roll_no: roll })
         });
-        const data = await resp.json();
-        if (data.status === 'ok') showMessage('✅ ' + data.msg || 'Valid — Entry Approved', true);
-        else showMessage('❌ ' + data.msg || 'Invalid / Already used', false);
-        scanAgainBtn.style.display = autoResumeCheckbox.checked ? 'none' : 'inline-block';
-      } catch (err) {
-        console.error(err);
-        showMessage('Network error: cannot reach backend', false);
-        scanAgainBtn.style.display = 'inline-block';
+        const data = await res.json();
+        if (data.status === "ok") showMessage("✅ " + (data.msg || "Valid Entry"), true);
+        else showMessage("❌ " + (data.msg || "Invalid / Used"), false);
+      } catch (e) {
+        showMessage("Network error", false);
       }
     }
 
-    manualBtn.addEventListener('click', async () => {
-      if (isScanning) await stopScanner();
-      await validateRoll(manualInput.value);
-    });
-
-    clearBtn.addEventListener('click', () => {
-      resultEl.textContent = '';
-      manualInput.value = '';
-    });
-
-    scanAgainBtn.addEventListener('click', () => {
-      scanAgainBtn.style.display = 'none';
-      startScanner();
-    });
+    manualBtn.onclick = () => validateRoll(manualRoll.value);
+    clearBtn.onclick = () => { resultEl.textContent = ""; manualRoll.value = ""; };
+    scanAgain.onclick = () => startScanner();
 
     async function startScanner() {
-      if (isScanning) return;
-      scanAgainBtn.style.display = 'none';
-      resultEl.textContent = '';
+      if (scanning) return;
+      resultEl.textContent = "";
+      scanAgain.style.display = "none";
       try {
-        if (!html5QrScanner) html5QrScanner = new Html5Qrcode("reader");
-        const devices = await Html5Qrcode.getCameras();
-        if (!devices.length) {
-          showMessage('No camera found', false);
-          return;
-        }
-        const backCam = devices.find(d => /back|rear|environment/i.test(d.label));
-        cameraId = (backCam && backCam.id) || devices[0].id;
-        isScanning = true;
-
-        await html5QrScanner.start(
-          { deviceId: { exact: cameraId } },
-          { fps: 10, qrbox: 250 },
-          async (decodedText) => {
-            await html5QrScanner.stop();
-            isScanning = false;
-            await validateRoll(decodedText);
-            if (autoResumeCheckbox.checked) {
-              if (resumeTimer) clearTimeout(resumeTimer);
-              resumeTimer = setTimeout(() => {
-                resumeTimer = null;
-                startScanner();
-              }, 3000);
-            } else {
-              scanAgainBtn.style.display = 'inline-block';
-            }
-          }
-        );
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = stream;
+        scanning = true;
+        tick();
       } catch (err) {
         console.error(err);
-        isScanning = false;
-        showMessage('Camera error: allow camera & reload', false);
-        scanAgainBtn.style.display = 'inline-block';
+        showMessage("Camera access denied or not found", false);
       }
     }
 
-    async function stopScanner() {
-      if (!html5QrScanner || !isScanning) return;
-      try {
-        await html5QrScanner.stop();
-      } catch (e) {}
-      isScanning = false;
+    function stopScanner() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      scanning = false;
     }
 
-    window.addEventListener('load', startScanner);
-    window.addEventListener('beforeunload', () => {
-      if (resumeTimer) clearTimeout(resumeTimer);
-      if (html5QrScanner && isScanning) html5QrScanner.stop();
-    });
+    function tick() {
+      if (!scanning) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, canvas.width, canvas.height);
+        if (code) {
+          stopScanner();
+          validateRoll(code.data);
+          setTimeout(() => {
+            startScanner();
+          }, 3000);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    startScanner();
   </script>
 </body>
 </html>
