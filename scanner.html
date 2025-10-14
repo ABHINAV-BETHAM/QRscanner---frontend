@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Freshers Entry Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body style="text-align:center; font-family:sans-serif;">
+  <h2>🎉 Freshers Entry Scanner</h2>
+  <div id="reader" style="width:300px; margin:auto;"></div>
+  <div id="result" style="margin-top:20px; font-size:20px;"></div>
+
+  <script>
+    // CHANGE THE IP/PORT BELOW TO MATCH YOUR SERVER IF NOT ON LOCALHOST
+    const apiUrl = "http://10.171.61.2:3000/";
+
+    function checkRoll(roll_no){
+      fetch(`${apiUrl}?roll_no=${encodeURIComponent(roll_no.trim())}`)
+        .then(r => r.json())
+        .then(resp => {
+          document.getElementById("result").innerHTML = resp.msg;
+          document.getElementById("result").style.color = resp.status === 'ok' ? 'green' : 'red';
+        });
+    }
+
+    const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+    scanner.render(decodedText => {
+      checkRoll(decodedText);
+    });
+  </script>
+</body>
+</html>
