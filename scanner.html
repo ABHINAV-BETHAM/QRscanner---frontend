@@ -1,140 +1,246 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>🎉 Freshers Entry Scanner</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <meta charset="utf-8" />
+  <title>Freshers Entry Scanner</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+  <!-- html5-qrcode -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+
   <style>
+    /* simple friendly UI */
     body {
-      font-family: "Poppins", sans-serif;
-      background: #f9fbff;
-      color: #222;
-      text-align: center;
-      padding: 20px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(135deg,#e0c3fc,#8ec5fc);
+      margin: 0;
+      min-height: 100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+      box-sizing:border-box;
     }
-    h2 {
-      color: #0b84ff;
-      margin-bottom: 10px;
+
+    .card {
+      width: 380px;
+      max-width: 96%;
+      background: rgba(255,255,255,0.95);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.12);
+      text-align:center;
     }
-    #reader {
-      width: 320px;
-      margin: 10px auto;
-      border-radius: 12px;
-      overflow: hidden;
-    }
+
+    h2 { margin:8px 0 2px; color:#334155; }
+    p.sub { margin:0 0 12px; color:#475569; font-size:0.95rem; }
+
+    #reader { width:100%; height:auto; border-radius:10px; overflow:hidden; background:#000; }
     #result {
-      font-size: 18px;
-      margin-top: 14px;
-      min-height: 24px;
-      font-weight: 500;
+      margin-top:12px;
+      min-height:44px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:10px 12px;
+      border-radius:8px;
+      background:#f8fafc;
+      color:#0f172a;
+      font-weight:600;
     }
+
+    .controls { margin-top:12px; display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; }
     .btn {
-      padding: 10px 16px;
-      border-radius: 8px;
-      border: none;
-      cursor: pointer;
-      margin: 6px;
-      font-size: 15px;
+      padding:8px 12px;
+      border-radius:8px;
+      border:none;
+      cursor:pointer;
+      background:#e9d5ff;
+      color:#312e81;
+      font-weight:600;
     }
-    .btn-primary { background: #0b84ff; color: white; }
-    .btn-muted { background: #e9e9e9; color: #333; }
-    input[type=text] {
-      padding: 8px;
-      width: 220px;
-      border-radius: 8px;
-      border: 1px solid #ccc;
+    .btn:active{ transform:translateY(1px); }
+    input[type="text"] {
+      padding:8px 10px; border-radius:8px; border:1px solid rgba(15,23,42,0.08); width:180px;
+    }
+    label { font-size:0.95rem; color:#334155; display:flex; align-items:center; gap:8px; }
+
+    .hint { font-size:0.85rem; color:#475569; margin-top:10px; }
+
+    @media (max-width:420px){
+      .card{ padding:12px; }
+      input[type="text"]{ width:140px; }
     }
   </style>
 </head>
 <body>
-  <h2>🎉 Freshers Entry Scanner</h2>
-  <p>Welcome freshers — scan your QR to validate entry.</p>
+  <div class="card">
+    <h2>🎉 Freshers Entry Scanner</h2>
+    <p class="sub">Scan QR or enter roll number. Allow camera once, then no re-permission required.</p>
 
-  <div id="reader"></div>
-  <div id="result"></div>
+    <div id="reader"></div>
 
-  <div style="margin-top:16px;">
-    <input id="manualRoll" type="text" placeholder="Enter roll number manually" />
-    <button id="manualBtn" class="btn btn-primary">Validate</button>
-    <button id="clearBtn" class="btn btn-muted">Clear</button>
+    <div id="result">Waiting for scan…</div>
+
+    <div class="controls">
+      <button id="scanAgainBtn" class="btn" style="display:none">🔄 Scan Again</button>
+      <label><input id="autoResume" type="checkbox" /> Auto-resume 3s</label>
+    </div>
+
+    <div class="controls" style="margin-top:10px;">
+      <input id="manualRoll" type="text" placeholder="Enter roll number" />
+      <button id="manualBtn" class="btn">Validate</button>
+      <button id="clearBtn" class="btn">Clear</button>
+    </div>
+
+    <div class="hint">If camera doesn't start, allow camera permissions and reload the page.</div>
   </div>
 
   <script>
-    const BACKEND_URL = "https://freshers-backend-1.onrender.com";
-    const resultEl = document.getElementById('result');
-    const manualInput = document.getElementById('manualRoll');
-    const manualBtn = document.getElementById('manualBtn');
-    const clearBtn = document.getElementById('clearBtn');
-    const readerDiv = document.getElementById("reader");
+    // ---------- CONFIG ----------
+    const BACKEND_URL = "https://freshers-backend-1.onrender.com"; // <- set to your render URL
+    // ----------------------------
 
-    let html5QrCode;
+    const readerId = "reader";
+    const resultEl = document.getElementById("result");
+    const scanAgainBtn = document.getElementById("scanAgainBtn");
+    const autoResume = document.getElementById("autoResume");
+    const manualBtn = document.getElementById("manualBtn");
+    const manualInput = document.getElementById("manualRoll");
+    const clearBtn = document.getElementById("clearBtn");
 
-    function showMessage(text, ok) {
+    let qrScanner = null;         // Html5Qrcode instance
+    let isScanning = false;
+    let resumeTimer = null;
+    let chosenCameraId = null;
+
+    function showMessage(text, ok = null) {
       resultEl.textContent = text;
-      resultEl.style.color = ok ? "green" : "red";
+      if (ok === true) resultEl.style.color = "#16a34a";
+      else if (ok === false) resultEl.style.color = "#ef4444";
+      else resultEl.style.color = "#0f172a";
     }
 
     async function validateRoll(roll) {
-      if (!roll) {
-        showMessage('⚠️ Enter or scan a roll number', false);
-        return;
-      }
-      showMessage('Checking...', true);
+      if (!roll) { showMessage("Please provide a roll number", false); return; }
+      showMessage("Checking…");
       try {
-        const resp = await fetch(BACKEND_URL + '/validate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ roll_no: roll.trim() })
+        const resp = await fetch(BACKEND_URL + "/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roll_no: roll.trim() }),
+          cache: "no-store"
         });
         const data = await resp.json();
-        if (data.status === 'ok') showMessage(data.msg || '✅ Valid — Entry Approved', true);
-        else showMessage(data.msg || '❌ Not valid / already used', false);
+        if (!data || !data.status) {
+          showMessage("Unexpected server response", false);
+          return;
+        }
+        if (data.status === "ok") showMessage(data.msg || "✅ Welcome! Entry Approved", true);
+        else showMessage(data.msg || "❌ Invalid / Already used", false);
       } catch (err) {
-        console.error(err);
-        showMessage('❌ Network error — cannot reach backend', false);
+        console.error("validate error:", err);
+        showMessage("Network error — cannot reach backend", false);
       }
     }
 
-    async function startScanner() {
-      if (html5QrCode) {
-        await html5QrCode.stop().catch(() => {});
-        html5QrCode.clear();
-      }
-
-      html5QrCode = new Html5Qrcode("reader");
-      const cameras = await Html5Qrcode.getCameras();
-      if (!cameras || cameras.length === 0) {
-        showMessage("No camera found 😢", false);
-        return;
-      }
-
-      const cameraId = cameras[0].id;
-      html5QrCode.start(
-        cameraId,
-        { fps: 10, qrbox: { width: 250, height: 250 } },
-        async (decodedText) => {
-          await html5QrCode.stop();
-          showMessage("⏳ Checking QR...", true);
-          await validateRoll(decodedText);
-          setTimeout(() => {
-            showMessage("📷 Ready to scan next QR", true);
-            startScanner();
-          }, 3000); // Auto restart after 3 seconds
-        },
-        (error) => {}
-      ).catch((err) => {
-        showMessage("Camera error: " + err, false);
-      });
-    }
-
-    manualBtn.addEventListener('click', () => validateRoll(manualInput.value));
-    clearBtn.addEventListener('click', () => {
-      resultEl.textContent = '';
-      manualInput.value = '';
+    manualBtn.addEventListener("click", async () => {
+      // stop scanning if camera active to avoid conflicts
+      if (isScanning) await stopScanner();
+      await validateRoll(manualInput.value);
     });
 
-    startScanner();
+    clearBtn.addEventListener("click", () => {
+      resultEl.textContent = "";
+      resultEl.style.color = "#0f172a";
+      manualInput.value = "";
+    });
+
+    scanAgainBtn.addEventListener("click", () => {
+      scanAgainBtn.style.display = "none";
+      startScanner();
+    });
+
+    async function startScanner() {
+      if (isScanning) return;
+      scanAgainBtn.style.display = "none";
+      resultEl.textContent = "";
+
+      try {
+        // create instance if not exists
+        if (!qrScanner) qrScanner = new Html5Qrcode(readerId);
+
+        // select cameras
+        const devices = await Html5Qrcode.getCameras();
+        if (!devices || devices.length === 0) {
+          showMessage("No camera found on this device", false);
+          return;
+        }
+
+        // prefer back/rear camera
+        const backCam = devices.find(d => /back|rear|environment/i.test(d.label)) || devices[0];
+        chosenCameraId = backCam.id;
+
+        isScanning = true;
+
+        await qrScanner.start(
+          { deviceId: { exact: chosenCameraId } },
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          async (decodedText) => {
+            // stop scanner immediately to prevent duplicates
+            try { await qrScanner.stop(); } catch(e){ console.warn("stop failed", e); }
+            isScanning = false;
+
+            // validate decodedText (expected roll no)
+            await validateRoll(decodedText);
+
+            // behavior after validation
+            if (autoResume.checked) {
+              // auto restart after 3s
+              if (resumeTimer) clearTimeout(resumeTimer);
+              resumeTimer = setTimeout(() => {
+                resumeTimer = null;
+                startScanner();
+              }, 3000);
+            } else {
+              // show scan again button for manual resume
+              scanAgainBtn.style.display = "inline-block";
+            }
+          },
+          (errorMessage) => {
+            // quiet scan error (no QR) — we don't display to user
+          }
+        );
+
+      } catch (err) {
+        console.error("startScanner error:", err);
+        isScanning = false;
+        showMessage("Camera error: allow camera & reload", false);
+        scanAgainBtn.style.display = "inline-block";
+      }
+    }
+
+    async function stopScanner() {
+      if (!qrScanner || !isScanning) return;
+      try { await qrScanner.stop(); } catch(e) { console.warn("stop error", e); }
+      isScanning = false;
+    }
+
+    // start automatically on load
+    window.addEventListener("load", () => {
+      // default: autoResume off. If you want on by default uncomment next line:
+      // autoResume.checked = true;
+      startScanner();
+    });
+
+    // cleanup on unload
+    window.addEventListener("beforeunload", () => {
+      if (resumeTimer) clearTimeout(resumeTimer);
+      if (qrScanner && isScanning) {
+        try { qrScanner.stop(); } catch(e){}
+      }
+    });
+
   </script>
 </body>
 </html>
