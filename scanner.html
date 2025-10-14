@@ -6,15 +6,15 @@
 <title>Freshers Entry Scanner</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
 <style>
-  body { font-family:sans-serif; text-align:center; padding:20px; background: linear-gradient(135deg,#e0c3fc,#8ec5fc);}
-  h2 { font-size:2rem; margin-bottom:20px; }
-  #reader { width:320px; margin:20px auto; border-radius:15px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.15); background:#fff; }
-  #result { margin-top:20px; font-size:1.2rem; min-height:28px; padding:10px; border-radius:10px; background:rgba(255,255,255,0.9); }
-  .btn { padding:10px 16px; border-radius:8px; border:none; cursor:pointer; margin:6px; }
-  .btn-primary { background:#0b84ff; color:white; }
-  .btn-green { background:#2ea44f; color:white; }
-  .btn-muted { background:#f0f0f0; color:#333; }
-  input[type=text] { padding:8px; width:220px; border-radius:8px; border:1px solid #ccc; }
+  body { font-family: sans-serif; text-align: center; padding: 20px; background: linear-gradient(135deg,#e0c3fc,#8ec5fc);}
+  h2 { font-size: 2rem; margin-bottom: 20px; }
+  #reader { width: 320px; margin: 20px auto; border-radius: 15px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.15); background:#fff; display:none; }
+  #result { margin-top: 20px; font-size: 1.2rem; min-height: 28px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.9); }
+  .btn { padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer; margin: 6px; }
+  .btn-primary { background: #0b84ff; color: white; }
+  .btn-green { background: #2ea44f; color: white; }
+  .btn-muted { background: #f0f0f0; color: #333; }
+  input[type=text] { padding: 8px; width: 220px; border-radius: 8px; border: 1px solid #ccc; }
 </style>
 </head>
 <body>
@@ -23,7 +23,7 @@
 
 <button id="startScannerBtn" class="btn btn-primary">📷 Start Scanner</button>
 
-<div id="reader" style="display:none;"></div>
+<div id="reader"></div>
 <div id="result"></div>
 
 <div style="margin-top:20px;">
@@ -68,19 +68,22 @@ async function validateRoll(roll) {
   }
 }
 
-// manual input handlers
+// Manual input
 manualBtn.addEventListener('click', async () => { if(isScanning) await stopScanner(); validateRoll(manualInput.value); });
 clearBtn.addEventListener('click', () => { resultEl.textContent=''; manualInput.value=''; });
 
+// Start scanner
 async function startScanner() {
   if(isScanning) return;
   startScannerBtn.style.display = 'none';
   document.getElementById('reader').style.display = 'block';
   if(!html5QrScanner) html5QrScanner = new Html5Qrcode("reader");
+
   const devices = await Html5Qrcode.getCameras();
   if(!devices || devices.length===0){ showMessage('No camera found', false); startScannerBtn.style.display='inline-block'; return; }
   cameraId = devices[0].id;
-  isScanning=true;
+
+  isScanning = true;
   await html5QrScanner.start(
     {deviceId:{exact:cameraId}},
     {fps:10, qrbox:250},
@@ -100,6 +103,7 @@ async function stopScanner() {
 }
 
 startScannerBtn.addEventListener('click', startScanner);
+
 </script>
 
 </body>
