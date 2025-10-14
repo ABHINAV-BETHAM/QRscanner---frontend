@@ -1,110 +1,207 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Freshers Entry Scanner</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
-<style>
-  body { font-family: sans-serif; text-align: center; padding: 20px; background: linear-gradient(135deg,#e0c3fc,#8ec5fc);}
-  h2 { font-size: 2rem; margin-bottom: 20px; }
-  #reader { width: 320px; margin: 20px auto; border-radius: 15px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.15); background:#fff; display:none; }
-  #result { margin-top: 20px; font-size: 1.2rem; min-height: 28px; padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.9); }
-  .btn { padding: 10px 16px; border-radius: 8px; border: none; cursor: pointer; margin: 6px; }
-  .btn-primary { background: #0b84ff; color: white; }
-  .btn-green { background: #2ea44f; color: white; }
-  .btn-muted { background: #f0f0f0; color: #333; }
-  input[type=text] { padding: 8px; width: 220px; border-radius: 8px; border: 1px solid #ccc; }
-</style>
+  <meta charset="utf-8" />
+  <title>Freshers Entry Scanner</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.7/minified/html5-qrcode.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align:center; padding:18px; }
+    #reader { width: 320px; margin: 10px auto; }
+    #result { margin-top: 18px; font-size: 20px; min-height:28px; }
+    .btn { padding:10px 14px; border-radius:8px; border: none; cursor:pointer; margin:6px; }
+    .btn-primary { background:#0b84ff; color:white; }
+    .btn-green { background:#2ea44f; color:white; }
+    .btn-muted { background:#f0f0f0; color:#333; }
+    input[type=text] { padding:8px; width:220px; border-radius:8px; border:1px solid #ccc; }
+    label { font-size:14px; margin-left:6px; }
+    .small { font-size:13px; color:#666; margin-top:4px; }
+  </style>
 </head>
 <body>
+  <h2>🎉 Freshers Entry Scanner</h2>
 
-<h2>🎉 Freshers Entry Scanner</h2>
+  <div id="reader"></div>
+  <div id="result"></div>
 
-<button id="startScannerBtn" class="btn btn-primary">📷 Start Scanner</button>
+  <div id="controls" style="margin-top:12px;">
+    <button id="scanAgainBtn" class="btn btn-primary" style="display:none;">🔄 Scan Again</button>
+    <label style="margin-left:12px;">
+      <input id="autoResumeCheckbox" type="checkbox" /> Auto-resume after 3s
+    </label>
+    <div class="small">If auto-resume is off, press "Scan Again" after each scan.</div>
+  </div>
 
-<div id="reader"></div>
-<div id="result"></div>
+  <div style="margin-top:18px;">
+    <input id="manualRoll" type="text" placeholder="Or enter roll number manually" />
+    <button id="manualBtn" class="btn btn-green">Validate</button>
+    <button id="clearBtn" class="btn btn-muted">Clear Result</button>
+  </div>
 
-<div style="margin-top:20px;">
-  <input id="manualRoll" type="text" placeholder="Or enter roll number manually" />
-  <button id="manualBtn" class="btn btn-green">Validate</button>
-  <button id="clearBtn" class="btn btn-muted">Clear Result</button>
-</div>
+  <script>
+    // ====== CONFIG: change to your Render backend URL if different ======
+    const BACKEND_URL = "https://freshers-backend-1.onrender.com";
+    // ================================================================
 
-<script>
-const BACKEND_URL = "https://freshers-backend-1.onrender.com";
-const resultEl = document.getElementById('result');
-const manualInput = document.getElementById('manualRoll');
-const manualBtn = document.getElementById('manualBtn');
-const clearBtn = document.getElementById('clearBtn');
-const startScannerBtn = document.getElementById('startScannerBtn');
+    const resultEl = document.getElementById('result');
+    const manualInput = document.getElementById('manualRoll');
+    const manualBtn = document.getElementById('manualBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const scanAgainBtn = document.getElementById('scanAgainBtn');
+    const autoResumeCheckbox = document.getElementById('autoResumeCheckbox');
 
-let html5QrScanner = null;
-let cameraId = null;
-let isScanning = false;
+    let html5QrScanner = null;
+    let cameraId = null; // chosen camera id
+    let isScanning = false;
+    let resumeTimer = null;
 
-function showMessage(text, ok) {
-  resultEl.textContent = text;
-  resultEl.style.color = ok ? "green" : "red";
-}
+    function showMessage(text, ok) {
+      resultEl.textContent = text;
+      resultEl.style.color = ok ? "green" : "red";
+    }
 
-async function validateRoll(roll) {
-  if (!roll) { showMessage('Enter / scan a roll number', false); return; }
-  showMessage('Checking...', true);
-  try {
-    const resp = await fetch(BACKEND_URL + '/validate', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({roll_no: roll.trim()})
+    async function validateRoll(roll) {
+      if (!roll) {
+        showMessage('Enter / scan a roll number', false);
+        return;
+      }
+      showMessage('Checking...', true);
+      try {
+        const resp = await fetch(BACKEND_URL + '/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ roll_no: roll.trim() }),
+          cache: 'no-store'
+        });
+        const data = await resp.json();
+
+        if (!data || !data.status) {
+          showMessage('Unexpected response from server', false);
+          return;
+        }
+
+        if (data.status === 'ok') showMessage(data.msg || '✅ Welcome! Entry Approved', true);
+        else showMessage(data.msg || '❌ ' + data.status, false);
+
+        // after showing result, show scan-again button (unless auto-resume is on)
+        scanAgainBtn.style.display = autoResumeCheckbox.checked ? 'none' : 'inline-block';
+      } catch (err) {
+        console.error('Fetch/validate error:', err);
+        showMessage('Network error: cannot reach backend', false);
+        // show scan again so user can retry
+        scanAgainBtn.style.display = 'inline-block';
+      }
+    }
+
+    // manual input handlers
+    manualBtn.addEventListener('click', async () => {
+      // if scanning, stop it first so camera doesn't conflict
+      if (isScanning) await stopScanner();
+      await validateRoll(manualInput.value);
     });
-    const data = await resp.json();
-    if(!data || !data.status){ showMessage('Unexpected response', false); return; }
-    if(data.status==='ok') showMessage(data.msg||'✅ Entry Approved', true);
-    else showMessage(data.msg||'❌ '+data.status, false);
-  } catch(err){
-    console.error(err);
-    showMessage('Network error', false);
-  }
-}
+    clearBtn.addEventListener('click', () => {
+      resultEl.textContent = '';
+      resultEl.style.color = '#000';
+      manualInput.value = '';
+    });
 
-// Manual input
-manualBtn.addEventListener('click', async () => { if(isScanning) await stopScanner(); validateRoll(manualInput.value); });
-clearBtn.addEventListener('click', () => { resultEl.textContent=''; manualInput.value=''; });
+    // scan again button
+    scanAgainBtn.addEventListener('click', () => {
+      // hide button and restart scanner
+      scanAgainBtn.style.display = 'none';
+      startScanner();
+    });
 
-// Start scanner
-async function startScanner() {
-  if(isScanning) return;
-  startScannerBtn.style.display = 'none';
-  document.getElementById('reader').style.display = 'block';
-  if(!html5QrScanner) html5QrScanner = new Html5Qrcode("reader");
+    // start scanner function
+    async function startScanner() {
+      // if already scanning, do nothing
+      if (isScanning) return;
+      scanAgainBtn.style.display = 'none';
+      resultEl.textContent = '';
+      try {
+        // initialize Html5Qrcode if null
+        if (!html5QrScanner) {
+          html5QrScanner = new Html5Qrcode("reader");
+        }
 
-  const devices = await Html5Qrcode.getCameras();
-  if(!devices || devices.length===0){ showMessage('No camera found', false); startScannerBtn.style.display='inline-block'; return; }
-  cameraId = devices[0].id;
+        // choose camera: prefer environment (rear)
+        const devices = await Html5Qrcode.getCameras();
+        if (!devices || devices.length === 0) {
+          showMessage('No camera found', false);
+          return;
+        }
+        // find back camera if possible
+        const backCam = devices.find(d => /back|rear|environment/i.test(d.label));
+        cameraId = (backCam && backCam.id) || devices[0].id;
 
-  isScanning = true;
-  await html5QrScanner.start(
-    {deviceId:{exact:cameraId}},
-    {fps:10, qrbox:250},
-    async (decodedText) => {
-      await stopScanner();
-      validateRoll(decodedText);
-    },
-    (errorMessage)=>{}
-  );
-}
+        isScanning = true;
+        await html5QrScanner.start(
+          { deviceId: { exact: cameraId } },
+          { fps: 10, qrbox: 250 },
+          async (decodedText) => {
+            // got a result — stop scanning immediately to prevent duplicates
+            try {
+              await html5QrScanner.stop();
+            } catch (stopErr) {
+              console.warn('stop() error:', stopErr);
+            }
+            isScanning = false;
 
-async function stopScanner() {
-  if(!html5QrScanner || !isScanning) return;
-  try{ await html5QrScanner.stop(); } catch(e){}
-  isScanning=false;
-  startScannerBtn.style.display='inline-block';
-}
+            // validate the decoded text (roll number expected)
+            await validateRoll(decodedText);
 
-startScannerBtn.addEventListener('click', startScanner);
+            // if auto-resume is ON, restart after 3 seconds
+            if (autoResumeCheckbox.checked) {
+              // clear any existing timer
+              if (resumeTimer) clearTimeout(resumeTimer);
+              resumeTimer = setTimeout(() => {
+                resumeTimer = null;
+                startScanner();
+              }, 3000); // 3000 ms = 3 seconds
+            } else {
+              // show the Scan Again button for manual restart
+              scanAgainBtn.style.display = 'inline-block';
+            }
+          },
+          (errorMessage) => {
+            // optional: ignore or display scanning errors (like no QR in frame)
+            // console.debug('scan error:', errorMessage);
+          }
+        );
+      } catch (err) {
+        console.error('Camera start failed:', err);
+        isScanning = false;
+        showMessage('Camera access error (allow camera & reload)', false);
+        scanAgainBtn.style.display = 'inline-block';
+      }
+    }
 
-</script>
+    // stop scanner helper
+    async function stopScanner() {
+      if (!html5QrScanner || !isScanning) return;
+      try {
+        await html5QrScanner.stop();
+      } catch (err) {
+        console.warn('stop scanner error', err);
+      }
+      isScanning = false;
+    }
 
+    // start scanning automatically on page load
+    window.addEventListener('load', () => {
+      // default: auto-resume off (user control). If you want auto by default, set .checked = true
+      // autoResumeCheckbox.checked = true; // uncomment to enable auto by default
+      startScanner();
+    });
+
+    // cleanup timers when page unloads
+    window.addEventListener('beforeunload', () => {
+      if (resumeTimer) clearTimeout(resumeTimer);
+      if (html5QrScanner && isScanning) {
+        try { html5QrScanner.stop(); } catch(e){/ignore/ }
+      }
+    });
+
+  </script>
 </body>
 </html>
