@@ -19,7 +19,6 @@
   <h2>🎉 Freshers Entry Scanner</h2>
 
   <div id="reader"></div>
-
   <div id="result"></div>
 
   <div style="margin-top:16px;">
@@ -29,8 +28,8 @@
   </div>
 
   <script>
-    // ====== CONFIG: change this to your Render backend URL ======
-  const BACKEND_URL = "https://freshers-backend-1.onrender.com";
+    // ====== CONFIG: your Render backend URL ======
+    const BACKEND_URL = "https://freshers-backend-1.onrender.com";
     // ===========================================================
 
     const resultEl = document.getElementById('result');
@@ -56,45 +55,43 @@
           body: JSON.stringify({ roll_no: roll.trim() })
         });
         const data = await resp.json();
-        // backend returns {status: 'ok'|'invalid'|'used'|'error', msg: '...' }
+
         if (!data || !data.status) {
           showMessage('Unexpected response from server', false);
           return;
         }
-        if (data.status === 'ok') showMessage(data.msg || '✅ Valid — Entry Approved', true);
+
+        if (data.status === 'ok') showMessage(data.msg || '✅ Welcome! Entry Approved', true);
         else showMessage(data.msg || '❌ ' + data.status, false);
       } catch (err) {
         console.error(err);
+        alert("❌ Network error: cannot reach backend.\nCheck your internet & backend URL!");
         showMessage('Network error: cannot reach backend', false);
       }
     }
 
-    // manual validate button
-    manualBtn.addEventListener('click', () => {
-      validateRoll(manualInput.value);
-    });
+    // Manual input buttons
+    manualBtn.addEventListener('click', () => validateRoll(manualInput.value));
     clearBtn.addEventListener('click', () => {
       resultEl.textContent = '';
       manualInput.value = '';
     });
 
-    // Scanner
-    const html5QrScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, /* verbose= */ false);
-    html5QrScanner.render(async (decodedText, decodedResult) => {
-      // decodedText is the QR payload (we expect it to be the roll number text)
-      // Debounce multiple rapid scans by stopping scanner briefly:
-      html5QrScanner.clear(); // stop camera while validating
+    // Scanner setup
+    const html5QrScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
+
+    html5QrScanner.render(async (decodedText) => {
+      // Stop camera while validating
+      html5QrScanner.clear();
       await validateRoll(decodedText);
-      // restart scanner after 1.2s to allow user to see message
+      // Restart scanner after short delay
       setTimeout(() => {
         html5QrScanner.render(async (d) => {
           html5QrScanner.clear();
-          validateRoll(d);
+          await validateRoll(d);
         });
       }, 1200);
     });
   </script>
 </body>
 </html>
-
-
