@@ -21,6 +21,10 @@
   <div id="reader"></div>
   <div id="result"></div>
 
+  <div id="actionButtons" style="margin-top:16px; display:none;">
+    <button id="scanAgainBtn" class="btn btn-primary">🔄 Scan Again</button>
+  </div>
+
   <div style="margin-top:16px;">
     <input id="manualRoll" type="text" placeholder="Or enter roll number manually" />
     <button id="manualBtn" class="btn btn-primary">Validate</button>
@@ -36,6 +40,8 @@
     const manualInput = document.getElementById('manualRoll');
     const manualBtn = document.getElementById('manualBtn');
     const clearBtn = document.getElementById('clearBtn');
+    const scanAgainBtn = document.getElementById('scanAgainBtn');
+    const actionButtons = document.getElementById('actionButtons');
 
     function showMessage(text, ok) {
       resultEl.textContent = text;
@@ -61,8 +67,12 @@
           return;
         }
 
-        if (data.status === 'ok') showMessage(data.msg || '✅ Welcome! Entry Approved', true);
+        if (data.status === 'ok') showMessage(data.msg || '✅ Valid — Entry Approved', true);
         else showMessage(data.msg || '❌ ' + data.status, false);
+
+        // Show Scan Again button
+        actionButtons.style.display = 'block';
+
       } catch (err) {
         console.error(err);
         showMessage('Network error: cannot reach backend', false);
@@ -76,18 +86,34 @@
       manualInput.value = '';
     });
 
-    // Scanner setup - continuous scanning
-    const html5QrScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }, false);
+    // Scanner setup
+    const html5QrScanner = new Html5Qrcode("reader");
 
-    html5QrScanner.render(async (decodedText) => {
-      // Show message and validate
-      showMessage('Checking...', true);
-      await validateRoll(decodedText);
-      // Resume scanner after 1.2s to allow user to see message
-      setTimeout(() => {
-        html5QrScanner.resume();
-      }, 1200);
+    async function startScanner() {
+      actionButtons.style.display = 'none';
+      resultEl.textContent = '';
+      try {
+        await html5QrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 250 },
+          async (decodedText) => {
+            await html5QrScanner.stop(); // stop scanning after one scan
+            await validateRoll(decodedText);
+          }
+        );
+      } catch (err) {
+        console.error("Camera start failed:", err);
+        showMessage("Camera access error", false);
+      }
+    }
+
+    // Restart scanning when "Scan Again" is pressed
+    scanAgainBtn.addEventListener('click', () => {
+      startScanner();
     });
+
+    // Start first scan on page load
+    startScanner();
   </script>
 </body>
 </html>
