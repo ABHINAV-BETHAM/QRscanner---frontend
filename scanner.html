@@ -29,12 +29,13 @@
 
     #result {
       margin-top: 20px;
-      font-size: 1.4rem;
-      padding: 10px 20px;
+      font-size: 1.3rem;
+      padding: 10px 18px;
       border-radius: 10px;
-      background: rgba(255,255,255,0.8);
+      background: rgba(255,255,255,0.85);
       display: inline-block;
       min-width: 260px;
+      transition: all 0.3s ease-in-out;
     }
 
     .btn {
@@ -57,6 +58,10 @@
       border: 1px solid #ccc;
       width: 200px;
     }
+
+    #scanAgain {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -68,8 +73,8 @@
 
   <div id="result"></div>
 
-  <div style="margin-top: 20px;">
-    <button id="scanAgain" class="btn btn-primary" style="display:none;">🔄 Scan Again</button>
+  <div>
+    <button id="scanAgain" class="btn btn-primary">🔄 Scan Again</button>
   </div>
 
   <div style="margin-top: 20px;">
@@ -89,6 +94,7 @@
     const manualBtn = document.getElementById("manualBtn");
     const clearBtn = document.getElementById("clearBtn");
     const BACKEND_URL = "https://freshers-backend-1.onrender.com";
+
     let scanning = false;
     let stream = null;
 
@@ -116,16 +122,14 @@
 
     manualBtn.onclick = () => validateRoll(manualRoll.value);
     clearBtn.onclick = () => { resultEl.textContent = ""; manualRoll.value = ""; };
-    scanAgain.onclick = () => startScanner();
 
     async function startScanner() {
-      if (scanning) return;
-      resultEl.textContent = "";
-      scanAgain.style.display = "none";
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
         video.srcObject = stream;
         scanning = true;
+        resultEl.textContent = "";
+        scanAgain.style.display = "none";
         tick();
       } catch (err) {
         console.error(err);
@@ -138,6 +142,7 @@
         stream.getTracks().forEach(track => track.stop());
       }
       scanning = false;
+      scanAgain.style.display = "inline-block";
     }
 
     function tick() {
@@ -151,13 +156,14 @@
         if (code) {
           stopScanner();
           validateRoll(code.data);
-          setTimeout(() => {
-            startScanner();
-          }, 3000);
         }
       }
       requestAnimationFrame(tick);
     }
+
+    scanAgain.onclick = () => {
+      startScanner();
+    };
 
     startScanner();
   </script>
