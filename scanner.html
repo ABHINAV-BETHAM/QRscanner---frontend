@@ -1,225 +1,699 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Freshers Entry Scanner — Stable</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freshers Entry Scanner</title>
 
-<!-- jsQR for decoding camera frames -->
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <!-- QR Code Scanner Library -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
-<style>
-  :root{ --bg1:#e0c3fc; --bg2:#8ec5fc; --card:#fff; --ok:#16a34a; --bad:#ef4444; --muted:#334155; }
-  html,body{height:100%; margin:0; font-family:system-ui, -apple-system, "Segoe UI", Roboto, "Poppins", sans-serif; background:linear-gradient(135deg,var(--bg1),var(--bg2)); display:flex; align-items:center; justify-content:center; padding:18px; box-sizing:border-box;}
-  .card{width:420px; max-width:95vw; background:var(--card); border-radius:14px; padding:16px; box-shadow:0 14px 40px rgba(2,6,23,0.12); text-align:center;}
-  h1{margin:0 0 8px; color:var(--muted); font-size:1.4rem;}
-  p.sub{margin:0 0 12px; color:#475569; font-size:0.95rem;}
-  video{width:100%; height:auto; border-radius:10px; background:#000;}
-  #canvas{display:none;}
-  #result{min-height:46px; margin-top:12px; padding:10px; border-radius:10px; background:#f8fafc; font-weight:600; color:#0f172a;}
-  .controls{margin-top:12px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;}
-  .btn{padding:10px 14px; border-radius:10px; border:0; cursor:pointer; font-weight:600;}
-  .btn-primary{background:#0b84ff; color:#fff;}
-  .btn-green{background:#22c55e; color:#fff;}
-  .btn-muted{background:#f3f4f6; color:#222;}
-  input[type=text]{padding:8px; border-radius:8px; border:1px solid #ddd; width:220px;}
-  .small{font-size:0.85rem;color:#6b7280;margin-top:8px;}
-  .error{color:var(--bad);}
-  .ok{color:var(--ok);}
-  pre.debug{height:80px; overflow:auto; text-align:left; background:#f1f5f9; padding:8px; border-radius:8px; margin-top:8px; font-size:12px;}
-</style>
+  <style>
+    :root {
+      --bg1: #e0c3fc;
+      --bg2: #8ec5fc;
+      --primary: #0b84ff;
+      --success: #16a34a;
+      --danger: #ef4444;
+      --text: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    }
+
+    .card {
+      width: 440px;
+      max-width: 100%;
+      padding: 22px;
+      background: white;
+      border-radius: 18px;
+      text-align: center;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.15);
+    }
+
+    h1 {
+      color: var(--text);
+      font-size: 25px;
+      margin-top: 0;
+    }
+
+    .sub {
+      color: #64748b;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    video {
+      width: 100%;
+      min-height: 180px;
+      background: #111;
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+
+    #canvas {
+      display: none;
+    }
+
+    #result {
+      min-height: 55px;
+      margin-top: 15px;
+      padding: 15px 10px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    .ok {
+      color: var(--success);
+      background: #dcfce7 !important;
+    }
+
+    .error {
+      color: var(--danger);
+      background: #fee2e2 !important;
+    }
+
+    .controls {
+      display: flex;
+      gap: 9px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 11px 15px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .green {
+      background: #22c55e;
+      color: white;
+    }
+
+    .gray {
+      background: #e5e7eb;
+      color: #222;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 15px;
+      margin-bottom: 9px;
+    }
+
+    .manual {
+      margin-top: 18px;
+    }
+
+    .small {
+      margin-top: 14px;
+      color: #64748b;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    pre {
+      height: 85px;
+      overflow: auto;
+      text-align: left;
+      background: #f1f5f9;
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+    }
+  </style>
 </head>
+
 <body>
-  <div class="card">
-    <h1>🎉 Freshers Entry Scanner</h1>
-    <p class="sub">Tap <strong>Start Scanner</strong>, allow camera permission, then scan QR. Use the Scan Again button if needed.</p>
 
-    <!-- Video preview -->
-    <video id="video" playsinline></video>
-    <canvas id="canvas"></canvas>
+<div class="card">
 
-    <div id="result">Idle — press Start Scanner.</div>
+  <h1>🎉 Freshers Entry Scanner</h1>
 
-    <div class="controls">
-      <button id="startBtn" class="btn btn-primary">📷 Start Scanner</button>
-      <button id="scanAgainBtn" class="btn btn-primary" style="display:none">🔄 Scan Again</button>
-      <label style="display:flex;align-items:center;gap:6px;margin-left:6px">
-        <input id="autoResume" type="checkbox" /> Auto-resume 3s
-      </label>
-    </div>
+  <p class="sub">
+    Start the scanner, allow camera permission,
+    and scan the student's QR code.
+  </p>
 
-    <div style="margin-top:12px;">
-      <input id="manualRoll" type="text" placeholder="Enter roll number" />
-      <button id="manualBtn" class="btn btn-green">Validate</button>
-      <button id="clearBtn" class="btn btn-muted">Clear</button>
-    </div>
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="canvas"></canvas>
 
-    <div class="small" id="tips">
-      If camera permission blocked: open browser settings → site settings → allow camera. Use Chrome (Android) or Chrome/Edge (desktop).
-    </div>
-
-    <pre class="debug" id="debugLog" aria-hidden="false"></pre>
+  <div id="result">
+    Idle — Press Start Scanner
   </div>
 
+  <div class="controls">
+
+    <button id="startBtn" class="primary">
+      📷 Start Scanner
+    </button>
+
+    <button id="scanAgainBtn" class="primary" hidden>
+      🔄 Scan Again
+    </button>
+
+    <label>
+      <input type="checkbox" id="autoResume">
+      Auto-resume 3s
+    </label>
+
+  </div>
+
+  <div class="manual">
+
+    <input
+      type="text"
+      id="manualRoll"
+      placeholder="Enter roll number"
+      autocomplete="off"
+    >
+
+    <div class="controls">
+
+      <button id="manualBtn" class="green">
+        Validate
+      </button>
+
+      <button id="clearBtn" class="gray">
+        Clear
+      </button>
+
+    </div>
+
+  </div>
+
+  <div class="small" id="tips">
+    Camera requires HTTPS and browser permission.
+  </div>
+
+  <pre id="debugLog"></pre>
+
+</div>
+
 <script>
-/* ---------- CONFIG ---------- */
-const BACKEND_URL = "https://freshers-backend-1.onrender.com"; // <- set your backend URL if different
-/* ---------------------------- */
 
-const video = document.getElementById('video');
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-const startBtn = document.getElementById('startBtn');
-const scanAgainBtn = document.getElementById('scanAgainBtn');
-const autoResume = document.getElementById('autoResume');
-const resultEl = document.getElementById('result');
-const debugLog = document.getElementById('debugLog');
-const manualRoll = document.getElementById('manualRoll');
-const manualBtn = document.getElementById('manualBtn');
-const clearBtn = document.getElementById('clearBtn');
+  // ==================================
+  // BACKEND CONFIGURATION
+  // ==================================
 
-let stream = null;
-let scanning = false;
-let resumeTimer = null;
+  const BACKEND_URL =
+    "https://freshers-backend-1.onrender.com";
 
-function logDebug(...args){ console.log(...args); debugLog.textContent = args.map(a => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ' ) + '\n' + debugLog.textContent; }
-function showResult(text, ok=null){
-  resultEl.textContent = text;
-  if(ok===true) { resultEl.classList.remove('error'); resultEl.classList.add('ok'); resultEl.style.color=''; }
-  else if(ok===false) { resultEl.classList.remove('ok'); resultEl.classList.add('error'); resultEl.style.color=''; }
-  else { resultEl.classList.remove('ok'); resultEl.classList.remove('error'); resultEl.style.color=''; }
-}
+  // ==================================
+  // ELEMENTS
+  // ==================================
 
-/* Validate against backend */
-async function validateRoll(roll){
-  if(!roll){ showResult('Please provide roll number', false); return; }
-  showResult('Checking...', null);
-  try{
-    const r = await fetch(BACKEND_URL + '/validate', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ roll_no: String(roll).trim() }),
-      cache: 'no-store'
-    });
-    const data = await r.json();
-    logDebug('backend:', data);
-    if(!data || !data.status) { showResult('Unexpected server response', false); return; }
-    if(data.status === 'ok') showResult(data.msg || '✅ Welcome! Entry Approved', true);
-    else showResult(data.msg || '❌ Invalid or Already Used', false);
-  }catch(err){
-    console.error('validate error', err);
-    logDebug('validate error', err.message || err);
-    showResult('Network error — cannot reach backend', false);
+  const video = document.getElementById("video");
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d", {
+    willReadFrequently: true
+  });
+
+  const startBtn = document.getElementById("startBtn");
+  const scanAgainBtn = document.getElementById("scanAgainBtn");
+  const autoResume = document.getElementById("autoResume");
+
+  const resultEl = document.getElementById("result");
+  const debugLog = document.getElementById("debugLog");
+
+  const manualRoll = document.getElementById("manualRoll");
+  const manualBtn = document.getElementById("manualBtn");
+  const clearBtn = document.getElementById("clearBtn");
+
+  let stream = null;
+  let scanning = false;
+  let validating = false;
+  let animationId = null;
+  let resumeTimer = null;
+
+  // ==================================
+  // DEBUG LOG
+  // ==================================
+
+  function logDebug(message) {
+    const time = new Date().toLocaleTimeString();
+
+    debugLog.textContent =
+      `[${time}] ${message}\n` + debugLog.textContent;
+
+    console.log(message);
   }
-}
 
-/* Start camera and scanning loop */
-async function startScanner(){
-  if(scanning) return;
-  showResult('Requesting camera permission...');
-  debugLog.textContent = ''; // clear debug
-  try{
-    // request environment camera
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio:false });
-    video.srcObject = stream;
-    await video.play();
-    scanning = true;
-    showResult('Point camera to QR code — scanning…');
-    scanAgainBtn.style.display = 'none';
-    tick();
-    logDebug('Camera started');
-  }catch(err){
-    console.error('camera start error', err);
-    logDebug('camera start error:', err.name || err.message || err);
-    if(err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'){
-      showResult('Camera permission denied. Open site settings to allow camera and reload.', false);
-    } else if(err.name === 'NotFoundError' || err.name === 'OverconstrainedError'){
-      showResult('No suitable camera found on this device', false);
-    } else {
-      showResult('Camera error: ' + (err.message || err.name), false);
+  // ==================================
+  // RESULT DISPLAY
+  // ==================================
+
+  function showResult(message, status = null) {
+
+    resultEl.textContent = message;
+
+    resultEl.classList.remove("ok", "error");
+
+    if (status === true) {
+      resultEl.classList.add("ok");
     }
-    scanning = false;
-    if(stream){ stopScanner(); }
+
+    if (status === false) {
+      resultEl.classList.add("error");
+    }
   }
-}
 
-/* Stop camera */
-async function stopScanner(){
-  if(!scanning && !stream) return;
-  try{
-    if(stream){
-      stream.getTracks().forEach(t => t.stop());
-      stream = null;
-    }
-    video.pause();
-    video.srcObject = null;
-  }catch(e){ logDebug('stop error', e); }
-  scanning = false;
-  scanAgainBtn.style.display = 'inline-block';
-  logDebug('Camera stopped');
-}
+  // ==================================
+  // BACKEND VALIDATION
+  // ==================================
 
-/* Main frame loop for psuedo-continuous scanning using jsQR */
-function tick(){
-  if(!scanning) return;
-  if(video.readyState === video.HAVE_ENOUGH_DATA){
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const imageData = ctx.getImageData(0,0,canvas.width, canvas.height);
-    const code = jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
-    if(code){
-      // QR found
-      logDebug('QR data:', code.data);
-      // stop to avoid duplicates
-      stopScanner().then(() => {
-        validateRoll(code.data);
-        // auto resume or leave Scan Again visible
-        if(autoResume.checked){
-          if(resumeTimer) clearTimeout(resumeTimer);
-          resumeTimer = setTimeout(() => {
-            resumeTimer = null;
-            startScanner();
-          }, 3000);
-        } else {
-          // show Scan Again
-          scanAgainBtn.style.display = 'inline-block';
-        }
-      });
+  async function validateRoll(roll) {
+
+    roll = String(roll || "").trim();
+
+    if (!roll) {
+      showResult("Please enter a roll number.", false);
       return;
     }
+
+    if (validating) return;
+
+    validating = true;
+    manualBtn.disabled = true;
+
+    showResult("⏳ Checking student details...");
+
+    try {
+
+      const response = await fetch(
+        BACKEND_URL + "/validate",
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json"
+          },
+
+          body: JSON.stringify({
+            roll_no: roll
+          }),
+
+          cache: "no-store"
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Server returned HTTP " + response.status);
+      }
+
+      const data = await response.json();
+
+      logDebug("Backend response: " + JSON.stringify(data));
+
+      if (!data || !data.status) {
+        showResult("Unexpected server response.", false);
+        return;
+      }
+
+      if (data.status === "ok") {
+
+        showResult(
+          data.msg || "✅ Welcome! Entry Approved",
+          true
+        );
+
+      } else {
+
+        showResult(
+          data.msg || "❌ Invalid or Already Used",
+          false
+        );
+
+      }
+
+    } catch (error) {
+
+      logDebug("Validation error: " + error.message);
+
+      showResult(
+        "❌ Network error. Backend unavailable or request blocked.",
+        false
+      );
+
+    } finally {
+
+      validating = false;
+      manualBtn.disabled = false;
+
+    }
   }
-  requestAnimationFrame(tick);
-}
 
-/* Manual & UI handlers */
-startBtn.addEventListener('click', startScanner);
-scanAgainBtn.addEventListener('click', () => { scanAgainBtn.style.display='none'; startScanner(); });
+  // ==================================
+  // START CAMERA
+  // ==================================
 
-manualBtn.addEventListener('click', async () => {
-  if(scanning) await stopScanner();
-  await validateRoll(manualRoll.value);
-});
-clearBtn.addEventListener('click', () => { resultEl.textContent = ''; manualRoll.value = ''; });
+  async function startScanner() {
 
-/* Helpful instructions if user previously denied permission */
-function showPermissionHelp(){
-  const ua = navigator.userAgent || '';
-  let tip = 'If camera permission was denied: open browser/site settings → Permissions → Camera → allow. Then reload the page.';
-  if(/Android/i.test(ua)) tip += ' (Android: Chrome → Lock icon → Site settings → Camera)';
-  if(/iPhone|iPad|iPod/i.test(ua)) tip += ' (iOS Safari: Settings app → Safari → Camera → allow for the site)';
-  document.getElementById('tips').textContent = tip;
-}
-showPermissionHelp();
+    if (scanning) return;
 
-/* Quick backend health check to help debugging */
-(async function backendHealth(){
-  try{
-    const r = await fetch(BACKEND_URL + '/health', {cache:'no-store'});
-    if(r.ok){ logDebug('Backend reachable: /health ok'); }
-    else{ logDebug('Backend /health returned', r.status); }
-  }catch(e){ logDebug('Backend health check failed:', e.message || e); showResult('Warning: backend unreachable — scanner will not validate', false); }
-})();
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+
+      showResult(
+        "Camera not supported. Open this website using HTTPS.",
+        false
+      );
+
+      return;
+    }
+
+    if (typeof jsQR !== "function") {
+
+      showResult(
+        "QR library failed to load. Check your internet connection.",
+        false
+      );
+
+      return;
+    }
+
+    clearTimeout(resumeTimer);
+    resumeTimer = null;
+
+    showResult("📷 Requesting camera permission...");
+
+    try {
+
+      stream = await navigator.mediaDevices.getUserMedia({
+
+        video: {
+          facingMode: { ideal: "environment" }
+        },
+
+        audio: false
+
+      });
+
+      video.srcObject = stream;
+
+      await video.play();
+
+      scanning = true;
+
+      startBtn.hidden = true;
+      scanAgainBtn.hidden = true;
+
+      showResult("📷 Camera active. Point it at a QR code.");
+
+      logDebug("Camera started successfully.");
+
+      tick();
+
+    } catch (error) {
+
+      logDebug("Camera error: " + error.message);
+
+      stopScanner();
+
+      if (error.name === "NotAllowedError") {
+
+        showResult(
+          "Camera permission denied. Allow camera access in browser settings.",
+          false
+        );
+
+      } else if (error.name === "NotFoundError") {
+
+        showResult("No camera found on this device.", false);
+
+      } else {
+
+        showResult(
+          "Camera error: " + error.message,
+          false
+        );
+
+      }
+
+    }
+  }
+
+  // ==================================
+  // STOP CAMERA
+  // ==================================
+
+  function stopScanner() {
+
+    scanning = false;
+
+    if (animationId !== null) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+
+    if (stream) {
+
+      stream.getTracks().forEach(track => {
+        track.stop();
+      });
+
+      stream = null;
+
+    }
+
+    video.pause();
+    video.srcObject = null;
+
+    startBtn.hidden = false;
+
+    logDebug("Camera stopped.");
+
+  }
+
+  // ==================================
+  // QR SCANNING LOOP
+  // ==================================
+
+  function tick() {
+
+    if (!scanning) return;
+
+    if (video.readyState >= video.HAVE_ENOUGH_DATA &&
+        video.videoWidth > 0) {
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      ctx.drawImage(
+        video,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+
+      try {
+
+        const imageData = ctx.getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        );
+
+        const code = jsQR(
+          imageData.data,
+          canvas.width,
+          canvas.height,
+          {
+            inversionAttempts: "dontInvert"
+          }
+        );
+
+        if (code && code.data) {
+
+          const roll = code.data.trim();
+
+          logDebug("QR detected: " + roll);
+
+          stopScanner();
+
+          showResult("QR detected! Validating...");
+
+          validateRoll(roll).then(() => {
+
+            if (autoResume.checked) {
+
+              showResult(
+                resultEl.textContent + " — Resuming in 3 seconds."
+              );
+
+              resumeTimer = setTimeout(() => {
+                startScanner();
+              }, 3000);
+
+            } else {
+
+              scanAgainBtn.hidden = false;
+
+            }
+
+          });
+
+          return;
+
+        }
+
+      } catch (error) {
+
+        logDebug("QR processing error: " + error.message);
+
+      }
+
+    }
+
+    animationId = requestAnimationFrame(tick);
+
+  }
+
+  // ==================================
+  // BUTTON EVENTS
+  // ==================================
+
+  startBtn.addEventListener("click", startScanner);
+
+  scanAgainBtn.addEventListener("click", () => {
+
+    scanAgainBtn.hidden = true;
+    startScanner();
+
+  });
+
+  manualBtn.addEventListener("click", async () => {
+
+    stopScanner();
+
+    clearTimeout(resumeTimer);
+
+    await validateRoll(manualRoll.value);
+
+    scanAgainBtn.hidden = false;
+
+  });
+
+  manualRoll.addEventListener("keydown", event => {
+
+    if (event.key === "Enter") {
+      manualBtn.click();
+    }
+
+  });
+
+  clearBtn.addEventListener("click", () => {
+
+    manualRoll.value = "";
+
+    showResult("Idle — Press Start Scanner.");
+
+    scanAgainBtn.hidden = true;
+
+    clearTimeout(resumeTimer);
+
+  });
+
+  // ==================================
+  // CAMERA HELP
+  // ==================================
+
+  const ua = navigator.userAgent;
+
+  let tips =
+    "Camera requires HTTPS. Allow camera permission in browser settings.";
+
+  if (/Android/i.test(ua)) {
+    tips += " Android: Chrome → Site settings → Camera → Allow.";
+  }
+
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    tips += " iPhone: Settings → Safari → Camera → Allow.";
+  }
+
+  document.getElementById("tips").textContent = tips;
+
+  // ==================================
+  // BACKEND HEALTH CHECK
+  // ==================================
+
+  async function backendHealth() {
+
+    try {
+
+      const response = await fetch(
+        BACKEND_URL + "/health",
+        { cache: "no-store" }
+      );
+
+      if (response.ok) {
+
+        logDebug("Backend is reachable.");
+
+      } else {
+
+        logDebug("Backend HTTP status: " + response.status);
+
+      }
+
+    } catch (error) {
+
+      logDebug("Backend health check failed: " + error.message);
+
+    }
+
+  }
+
+  backendHealth();
+
+  // Stop camera when leaving page
+  window.addEventListener("pagehide", stopScanner);
+
 </script>
+
 </body>
 </html>
